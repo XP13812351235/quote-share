@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>扬中市阀门厂 · 对外资料</title>
+<style>
+  :root{--ink:#1b1b1f;--sub:#6b6b76;--line:#e6e6ec;--bg:#fafafb;--accent:#8a1f1f}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:28px 18px 60px}
+  h1{font-size:20px;margin:0 0 4px}
+  .sub{color:var(--sub);font-size:13px;margin-bottom:22px}
+  section{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+  h2{font-size:15px;margin:0 0 10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  ul{list-style:none;margin:0;padding:0}
+  li{display:flex;justify-content:space-between;gap:12px;align-items:baseline;
+     padding:9px 0;border-bottom:1px dashed var(--line)}
+  li:last-child{border-bottom:none}
+  a{color:var(--accent);text-decoration:none;word-break:break-all}
+  a:hover{text-decoration:underline}
+  .meta{color:var(--sub);font-size:12px;white-space:nowrap}
+  .empty{color:var(--sub);font-size:13px}
+  footer{color:var(--sub);font-size:12px;margin-top:22px;line-height:1.8}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>扬中市阀门厂 · 对外资料</h1>
+  <div class="sub">本页自动列出最新文件，链接固定不变，无需登录。</div>
+
+  <section><h2>报价单</h2><ul id="报价"><li class="empty">加载中…</li></ul></section>
+  <section><h2>合同</h2><ul id="合同"><li class="empty">加载中…</li></ul></section>
+  <section><h2>资质与业绩</h2><ul id="资料"><li class="empty">加载中…</li></ul></section>
+
+  <footer>
+    文件如有更新，刷新本页即可，链接无需更换。<br>
+    本页仅收录对外版本，不含内部成本与核价信息。
+  </footer>
+</div>
+<script>
+const REPO = "XP13812351235/quote-share";
+const DIRS = ["报价","合同","资料"];
+const fmt = n => n < 1024 ? n + " B" : n < 1048576 ? (n/1024).toFixed(0) + " KB" : (n/1048576).toFixed(1) + " MB";
+async function load(dir){
+  const box = document.getElementById(dir);
+  try{
+    const r = await fetch(`https://api.github.com/repos/${REPO}/contents/${encodeURIComponent(dir)}?ref=main`, {cache:"no-store"});
+    if(!r.ok) throw new Error(r.status);
+    const items = (await r.json()).filter(x => x.type === "file" && x.name !== ".gitkeep");
+    if(!items.length){ box.innerHTML = '<li class="empty">暂无文件</li>'; return; }
+    items.sort((a,b)=> a.name.localeCompare(b.name,"zh"));
+    box.innerHTML = items.map(x =>
+      `<li><a href="${encodeURI(dir)}/${encodeURIComponent(x.name)}" target="_blank" rel="noopener">${x.name}</a><span class="meta">${fmt(x.size)}</span></li>`
+    ).join("");
+  }catch(e){
+    box.innerHTML = '<li class="empty">暂时读取不到列表，请刷新重试</li>';
+  }
+}
+DIRS.forEach(load);
+</script>
+</body>
+</html>
