@@ -23,14 +23,16 @@
   a{color:var(--accent);text-decoration:none;word-break:break-all}
   a:hover{text-decoration:underline}
   .meta{color:var(--sub);font-size:12px;white-space:nowrap}
+  .mirror{font-size:12px;color:var(--sub);margin-left:6px}
   .empty{color:var(--sub);font-size:13px}
   footer{color:var(--sub);font-size:12px;margin-top:22px;line-height:1.8}
+  code{background:#f2f2f5;border-radius:3px;padding:1px 4px;font-size:12px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>扬中市阀门厂 · 任务清单</h1>
-  <div class="sub">本页自动列出最新文件，链接固定不变，无需登录。</div>
+  <div class="sub">本页自动列出最新文件，链接固定不变，无需登录。每个文件除主站外另给国内镜像直链。</div>
 
   <section>
     <h2><span>任务清单</span><span class="stamp" id="stamp"></span></h2>
@@ -39,45 +41,59 @@
 
   <footer>
     文件如有更新，刷新本页即可，链接无需更换。<br>
+    主站打不开时可点文件后的「镜像」直链（jsDelivr 加速，国内一般可访问）。<br>
     本页仅收录对外版本，不含内部成本与核价信息。
   </footer>
 </div>
 <script>
 const REPO = "XP13812351235/quote-share";
 const DIR  = "任务清单";
-const box  = document.getElementById("list");
+let REF = "main";   // 镜像用的提交号，从 files.json 读取；读不到就用 main
+const box = document.getElementById("list");
 const stampEl = document.getElementById("stamp");
 const fmt = n => n < 1024 ? n + " B" : n < 1048576 ? (n/1024).toFixed(0) + " KB" : (n/1048576).toFixed(1) + " MB";
+const mirrorUrl = name => `https://cdn.jsdelivr.net/gh/${REPO}@${REF}/${encodeURI(DIR)}/${encodeURIComponent(name)}`;
 
 function render(items, generated){
   if(generated){ const d = new Date(generated); if(!isNaN(d)) stampEl.textContent = "更新于 " + d.toLocaleDateString("zh-CN"); }
   if(!items.length){ box.innerHTML = '<li class="empty">暂无文件</li>'; return; }
   items.sort((a,b)=> String(a.name).localeCompare(String(b.name),"zh"));
   box.innerHTML = items.map(x =>
-    `<li><a href="${encodeURI(DIR)}/${encodeURIComponent(x.name)}" target="_blank" rel="noopener">${x.name}</a><span class="meta">${fmt(x.size||0)}</span></li>`
+    `<li>
+       <span><a href="${encodeURI(DIR)}/${encodeURIComponent(x.name)}" target="_blank" rel="noopener">${x.name}</a>
+         <a class="mirror" href="${mirrorUrl(x.name)}" target="_blank" rel="noopener">镜像</a></span>
+       <span class="meta">${fmt(x.size||0)}</span>
+     </li>`
   ).join("");
 }
 
-async function load(){
-  const box = document.getElementById("list");
+async function loadMeta(){
+  // 只为了拿镜像用的提交号与更新时间；页面主体列表仍以实时 API 为准
+  try{
+    const r = await fetch("files.json?t=" + Date.now(), {cache:"no-store"});
+    if(r.ok){
+      const d = await r.json();
+      if(d && d.ref) REF = d.ref;
+      return d;
+    }
+  }catch(e){}
+  return null;
+}
 
-  // 首选：实时读 GitHub API，多文件/改名/删除都能立刻反映
+async function load(){
+  const meta = await loadMeta();
   try{
     const r = await fetch(`https://api.github.com/repos/${REPO}/contents/${encodeURIComponent(DIR)}?ref=main`, {cache:"no-store"});
     if(!r.ok) throw new Error(r.status);
     const items = (await r.json()).filter(x => x.type === "file" && x.name !== ".gitkeep");
-    render(items, null);
+    render(items, meta && meta.generated);
     return;
-  }catch(e){ /* 落到下面的静态清单兜底 */ }
+  }catch(e){}
 
-  // 兜底：仓库内静态清单（客户网络访问不了 api.github.com 时用）
-  try{
-    const r = await fetch("files.json?t=" + Date.now(), {cache:"no-store"});
-    if(!r.ok) throw new Error(r.status);
-    const data = await r.json();
-    const items = (data.files || []).filter(x => x && x.name && x.name !== ".gitkeep");
-    render(items, data.generated);
-  }catch(e){
+  // 兜底：静态清单
+  if(meta && meta.files){
+    render(meta.files.filter(x => x && x.name && x.name !== ".gitkeep"), meta.generated);
+  }else{
     box.innerHTML = '<li class="empty">暂时读取不到列表，请刷新重试</li>';
   }
 }
